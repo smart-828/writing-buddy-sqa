@@ -6,7 +6,7 @@
 // from a signed-in Writing Buddy user. The model and token limits are fixed
 // here on the server, so the browser cannot ask for anything more expensive.
 
-const MODEL = "claude-sonnet-4-6";
+const MODEL = "claude-sonnet-5-5";
 const MAX_TOKENS_CAP = 4000;
 const MAX_INPUT_CHARS = 60000;
 
