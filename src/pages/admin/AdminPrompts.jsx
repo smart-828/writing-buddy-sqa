@@ -4,8 +4,8 @@ import { useAuth } from "../../hooks/useAuth";
 import { getAdminPrompts, addPrompt, togglePrompt } from "../../lib/db";
 import { buildPromptGeneratorSystem } from "../../prompts/aiPrompts";
 import { Card, Button, Badge, SectionLabel, EmptyState, Spinner } from "../../components/shared/UI";
+import { callClaude } from "../../lib/claude";
 
-const ANTHROPIC_KEY = process.env.REACT_APP_ANTHROPIC_API_KEY;
 
 const SKILL_OPTIONS = [
   { value: "content",    label: "Content and ideas" },
@@ -44,22 +44,11 @@ export default function AdminPrompts() {
       const count = Math.min(Math.max(parseInt(genForm.count) || 8, 1), 20);
       const existingTitles = prompts.map(p => p.title + ': ' + p.prompt_text);
       const system = buildPromptGeneratorSystem(genForm.type, genForm.targetSkill, profile.curriculum || "n5_scotland", count, existingTitles);
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": ANTHROPIC_KEY,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true"
-        },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-6",
+      const data = await callClaude({
           max_tokens: 2000,
           system,
           messages: [{ role: "user", content: "Generate the prompts now." }]
-        })
-      });
-      const data = await res.json();
+        });
       const text = data.content.map(b => b.text || "").join("").replace(/```json|```/g, "").trim();
       const parsed = JSON.parse(text);
       setGenerated(parsed.prompts || []);

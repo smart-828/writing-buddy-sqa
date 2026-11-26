@@ -5,8 +5,8 @@ import { getProfile, getStudentSubmissions, getLatestProgressSummary, saveProgre
 import { downloadSubmissionPdf } from "../../lib/submissionPdf";
 import { buildProgressPrompt } from "../../prompts/aiPrompts";
 import { Card, Button, SectionLabel, Badge, Stars, Spinner, EmptyState } from "../../components/shared/UI";
+import { callClaude } from "../../lib/claude";
 
-const ANTHROPIC_KEY = process.env.REACT_APP_ANTHROPIC_API_KEY;
 
 export default function AdminStudentDetail() {
   const { studentId } = useParams();
@@ -57,17 +57,7 @@ export default function AdminStudentDetail() {
     try {
       const last5 = [...submissions].reverse().slice(-5);
       const { system, user } = buildProgressPrompt(last5);
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": ANTHROPIC_KEY,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true"
-        },
-        body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 800, system, messages: [{ role: "user", content: user }] })
-      });
-      const data = await res.json();
+      const data = await callClaude({ max_tokens: 800, system, messages: [{ role: "user", content: user }] });
       const text = data.content.map(b => b.text || "").join("").replace(/```json|```/g, "").trim();
       const parsed = JSON.parse(text);
       await saveProgressSummary(studentId, { submissionCount: submissions.length, summaryText: parsed.summary });

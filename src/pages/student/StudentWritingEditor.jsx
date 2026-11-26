@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { buildSystemPrompt } from "../../prompts/aiPrompts";
 import { saveSubmission, checkAndAwardStreakBonus } from "../../lib/db";
+import { callClaude } from "../../lib/claude";
 
-const ANTHROPIC_KEY = process.env.REACT_APP_ANTHROPIC_API_KEY;
 const STARS_PER_SUBMISSION = 3;
 
 export default function StudentWritingEditor() {
@@ -32,24 +32,12 @@ export default function StudentWritingEditor() {
       const system = buildSystemPrompt(profile.curriculum, prompt.type);
       const userMsg = `Writing prompt: ${prompt.prompt_text}\n\nStudent response:\n${text}`;
 
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": ANTHROPIC_KEY,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true"
-        },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-6",
+      const data = await callClaude({
           max_tokens: 3500,
           system,
           messages: [{ role: "user", content: userMsg }]
-        })
-      });
+        });
 
-      if (!res.ok) throw new Error("AI feedback failed. Please try again.");
-      const data = await res.json();
       const raw = data.content.map(b => b.text || "").join("").replace(/```json|```/g, "").trim();
       let feedback;
       try {
