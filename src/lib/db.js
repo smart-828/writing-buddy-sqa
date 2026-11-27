@@ -61,7 +61,7 @@ export async function getPrompt(promptId) {
   }
 }
 
-export async function addPrompt(adminId, { title, promptText, type, targetSkill, hints }) {
+export async function addPrompt(adminId, { title, promptText, type, targetSkill, hints, guide }) {
   return addDoc(collection(db, "writing_prompts"), {
     created_by_admin_id: adminId,
     title,
@@ -69,9 +69,15 @@ export async function addPrompt(adminId, { title, promptText, type, targetSkill,
     type,
     target_skill: targetSkill,
     hints,
+    guide: guide || null,
     is_active: true,
     created_at: serverTimestamp()
   });
+}
+
+// Add (or replace) the step-by-step guide on an existing prompt
+export async function setPromptGuide(promptId, guide) {
+  return updateDoc(doc(db, "writing_prompts", promptId), { guide: guide || null });
 }
 
 export async function togglePrompt(promptId, isActive) {
@@ -82,7 +88,8 @@ export async function togglePrompt(promptId, isActive) {
 
 export async function saveSubmission(studentId, {
   promptId, promptTitle, responseText, wordCount, writingType,
-  curriculum, scoreTotal, starsEarned, aiFeedback, targetSkill
+  curriculum, scoreTotal, starsEarned, aiFeedback, targetSkill,
+  guided, planText
 }) {
   const ref = await addDoc(collection(db, "submissions"), {
     student_id: studentId,
@@ -96,6 +103,8 @@ export async function saveSubmission(studentId, {
     stars_earned: starsEarned,
     target_skill: targetSkill || null,
     ai_feedback: aiFeedback,
+    guided: !!guided,
+    plan_text: planText || null,
     created_at: serverTimestamp()
   });
 

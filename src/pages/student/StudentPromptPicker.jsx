@@ -88,6 +88,7 @@ function PromptCard({ prompt, done, onClick }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
         <div style={{ fontSize: 15, fontWeight: 500, color: done ? "#6b7280" : "#111" }}>{prompt.title}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, marginLeft: 12 }}>
+          {prompt.guide?.steps?.length > 0 && <Badge color="purple">step by step</Badge>}
           {prompt.target_skill && <Badge color={skillColor(prompt.target_skill)}>{prompt.target_skill}</Badge>}
           {done && (
             <span style={{
@@ -119,7 +120,7 @@ function PromptCard({ prompt, done, onClick }) {
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
         <div style={{ fontSize: 13, color: "#2563eb", fontWeight: 500 }} onClick={onClick}>
-          {done ? "Write again →" : "Start writing →"}
+          {done ? "Write again →" : prompt.guide?.steps?.length > 0 ? "Start step by step →" : "Start writing →"}
         </div>
       </div>
     </Card>

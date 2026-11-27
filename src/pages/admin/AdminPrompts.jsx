@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
-import { getAdminPrompts, addPrompt, togglePrompt } from "../../lib/db";
+import { getAdminPrompts, addPrompt, togglePrompt, setPromptGuide } from "../../lib/db";
+import { generateGuide } from "../../lib/guide";
 import { buildPromptGeneratorSystem } from "../../prompts/aiPrompts";
 import { Card, Button, Badge, SectionLabel, EmptyState, Spinner } from "../../components/shared/UI";
 import { callClaude } from "../../lib/claude";
-
 
 const SKILL_OPTIONS = [
   { value: "content",    label: "Content and ideas" },
@@ -29,6 +29,10 @@ export default function AdminPrompts() {
   const [generated, setGenerated] = useState([]);
   const [selected, setSelected] = useState(new Set());
   const [saving, setSaving] = useState(false);
+  const [makeGuided, setMakeGuided] = useState(false);
+  const [saveProgress, setSaveProgress] = useState("");
+  const [guideBusy, setGuideBusy] = useState(null);   // prompt id currently getting a guide
+  const [openGuide, setOpenGuide] = useState(null);   // prompt id whose guide is shown
 
   useEffect(() => {
     if (profile?.id) {
@@ -70,24 +74,59 @@ export default function AdminPrompts() {
   async function handleSaveSelected() {
     if (!selected.size) return;
     setSaving(true);
+    const curriculum = profile.curriculum || "n5_scotland";
+    const indexes = [...selected];
+    const savedIdx = [];
+    const failed = [];
     try {
-      await Promise.all(
-        [...selected].map(i => addPrompt(profile.id, {
-          title: generated[i].title,
-          promptText: generated[i].prompt_text,
+      for (let n = 0; n < indexes.length; n++) {
+        const i = indexes[n];
+        const g = generated[i];
+        const base = {
+          title: g.title,
+          promptText: g.prompt_text,
           type: genForm.type,
           targetSkill: genForm.targetSkill,
-          hints: generated[i].hints
-        }))
-      );
+          hints: g.hints
+        };
+        try {
+          let guide = null;
+          if (makeGuided) {
+            setSaveProgress(`Writing step-by-step guide ${n + 1} of ${indexes.length}…`);
+            guide = await generateGuide({ ...base, prompt_text: g.prompt_text, target_skill: genForm.targetSkill }, curriculum);
+          }
+          await addPrompt(profile.id, { ...base, guide });
+          savedIdx.push(i);
+        } catch (e) {
+          failed.push(g.title);
+        }
+      }
       const updated = await getAdminPrompts(profile.id);
       setPrompts(updated);
-      setGenerated([]);
+      setGenerated(gen => gen.filter((_, i) => !savedIdx.includes(i)));
       setSelected(new Set());
+      if (failed.length) {
+        alert("These prompts were not saved because the guide could not be written. They are still in the list — please try again:\n\n" + failed.join("\n"));
+      }
     } catch (e) {
       alert("Save failed: " + e.message);
     } finally {
       setSaving(false);
+      setSaveProgress("");
+    }
+  }
+
+  async function handleAddGuide(p) {
+    setGuideBusy(p.id);
+    try {
+      const guide = await generateGuide(p, profile.curriculum || "n5_scotland");
+      await setPromptGuide(p.id, guide);
+      setPrompts(list => list.map(pr => pr.id === p.id ? { ...pr, guide } : pr));
+      setOpenGuide(p.id);
+    } catch (e) {
+      alert("Could not write the guide: " + e.message);
+    } finally {
+      setGuideBusy(null);
     }
   }
 
@@ -174,9 +213,19 @@ export default function AdminPrompts() {
                   </div>
                 ))}
               </div>
-              <Button variant="primary" onClick={handleSaveSelected} disabled={!selected.size || saving}>
-                {saving ? "Saving…" : `Add ${selected.size} selected prompt${selected.size !== 1 ? "s" : ""}`}
-              </Button>
+              <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13, color: "#374151", marginBottom: "0.75rem", cursor: "pointer" }}>
+                <input type="checkbox" checked={makeGuided} onChange={e => setMakeGuided(e.target.checked)} style={{ marginTop: 2 }} />
+                <span>
+                  <strong>Make these step-by-step (guided)</strong> — adds steps, tips, sentence starters and a worked example on a different topic.
+                  Takes about 30 seconds per prompt.
+                </span>
+              </label>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <Button variant="primary" onClick={handleSaveSelected} disabled={!selected.size || saving}>
+                  {saving ? "Saving…" : `Add ${selected.size} selected ${makeGuided ? "guided " : ""}prompt${selected.size !== 1 ? "s" : ""}`}
+                </Button>
+                {saveProgress && <span style={{ fontSize: 13, color: "#6b7280" }}>{saveProgress}</span>}
+              </div>
             </>
           )}
         </Card>
@@ -198,6 +247,7 @@ export default function AdminPrompts() {
                       <span style={{ fontSize: 14, fontWeight: 500, color: "#111" }}>{p.title}</span>
                       <Badge color={typeColor(p.type)}>{p.type}</Badge>
                       {p.target_skill && <Badge color={skillColor(p.target_skill)}>{p.target_skill}</Badge>}
+                      {p.guide?.steps?.length > 0 && <Badge color="purple">step by step</Badge>}
                       {!p.is_active && <Badge color="red">Inactive</Badge>}
                     </div>
                     <div style={{ fontSize: 13, color: "#374151", marginBottom: 8 }}>{p.prompt_text}</div>
@@ -208,18 +258,53 @@ export default function AdminPrompts() {
                         ))}
                       </div>
                     )}
+                    <div style={{ display: "flex", gap: 14, marginTop: 10 }}>
+                      {p.guide?.steps?.length > 0 && (
+                        <button onClick={() => setOpenGuide(openGuide === p.id ? null : p.id)} style={smallLink}>
+                          {openGuide === p.id ? "Hide guide ▲" : "Show guide ▼"}
+                        </button>
+                      )}
+                      <button onClick={() => handleAddGuide(p)} disabled={guideBusy === p.id} style={smallLink}>
+                        {guideBusy === p.id ? "Writing guide… (about 30 seconds)" : p.guide?.steps?.length > 0 ? "Rewrite guide" : "Add step-by-step guide"}
+                      </button>
+                    </div>
+                    {openGuide === p.id && p.guide?.steps?.length > 0 && <GuidePreview guide={p.guide} />}
                   </div>
-                  <Button small variant={p.is_active ? "danger" : "default"}
-                    onClick={() => handleToggle(p.id, p.is_active)}
-                    style={{ marginLeft: 16, flexShrink: 0 }}>
-                    {p.is_active ? "Deactivate" : "Activate"}
-                  </Button>
+                  <div style={{ marginLeft: 16, flexShrink: 0 }}>
+                    <Button small variant={p.is_active ? "danger" : "default"}
+                      onClick={() => handleToggle(p.id, p.is_active)}>
+                      {p.is_active ? "Deactivate" : "Activate"}
+                    </Button>
+                  </div>
                 </div>
               </Card>
             ))}
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+const smallLink = { background: "none", border: "none", padding: 0, fontSize: 12, color: "#2563eb", cursor: "pointer", fontFamily: "inherit" };
+
+function GuidePreview({ guide }) {
+  return (
+    <div style={{ marginTop: 10, borderTop: "1px solid #f3f4f6", paddingTop: 10 }}>
+      <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 8 }}>
+        <strong>Example topic:</strong> <em>{guide.example_topic}</em>
+      </div>
+      {guide.steps.map((st, i) => (
+        <div key={i} style={{ marginBottom: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#111" }}>
+            {i + 1}. {st.title}{st.target_words ? ` (about ${st.target_words} words)` : ""}
+          </div>
+          <div style={{ fontSize: 12, color: "#374151", margin: "2px 0" }}>{st.instruction}</div>
+          {st.tip && <div style={{ fontSize: 12, color: "#92400e" }}>💡 {st.tip}</div>}
+          <div style={{ fontSize: 13, color: "#374151", fontFamily: "Georgia, serif", whiteSpace: "pre-wrap", background: "#f9fafb", borderRadius: 6, padding: "6px 10px", margin: "4px 0" }}>{st.example}</div>
+          {st.starters?.length > 0 && <div style={{ fontSize: 12, color: "#6b7280" }}>Starters: {st.starters.join("  ·  ")}</div>}
+        </div>
+      ))}
     </div>
   );
 }

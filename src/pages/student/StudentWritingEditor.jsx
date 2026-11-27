@@ -1,13 +1,18 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
-import { buildSystemPrompt } from "../../prompts/aiPrompts";
-import { saveSubmission, checkAndAwardStreakBonus } from "../../lib/db";
-import { callClaude } from "../../lib/claude";
+import { markAndSave } from "../../lib/marking";
+import StudentGuidedEditor from "./StudentGuidedEditor";
 
-const STARS_PER_SUBMISSION = 3;
-
+// Guided prompts (with a step-by-step guide) open the guided editor;
+// all other prompts open the normal full-screen editor.
 export default function StudentWritingEditor() {
+  const { state } = useLocation();
+  if (state?.prompt?.guide?.steps?.length) return <StudentGuidedEditor prompt={state.prompt} />;
+  return <FreeEditor />;
+}
+
+function FreeEditor() {
   const { state } = useLocation();
   const { profile } = useAuth();
   const navigate = useNavigate();
@@ -29,54 +34,8 @@ export default function StudentWritingEditor() {
     setLoading(true);
     setError("");
     try {
-      const system = buildSystemPrompt(profile.curriculum, prompt.type);
-      const userMsg = `Writing prompt: ${prompt.prompt_text}\n\nStudent response:\n${text}`;
-
-      const data = await callClaude({
-          max_tokens: 3500,
-          system,
-          messages: [{ role: "user", content: userMsg }]
-        });
-
-      const raw = data.content.map(b => b.text || "").join("").replace(/```json|```/g, "").trim();
-      let feedback;
-      try {
-        feedback = JSON.parse(raw);
-      } catch(parseErr) {
-        // Try to extract partial JSON if response was cut off
-        const match = raw.match(/(\{[\s\S]*"criteria"[\s\S]*"explanation"[\s\S]*)/);
-        if (match) {
-          const partial = match[1].replace(/,\s*$/, '') + ',"sampleAnswer":"The response was too long to generate a sample answer. Please try again."}';
-          try { feedback = JSON.parse(partial); } catch(e2) { throw new Error("AI response was too long. Please try again."); }
-        } else {
-          throw new Error("AI response was too long. Please try again.");
-        }
-      }
-
-      // Normalise score to 20
-      const rawTotal = feedback.criteria.reduce((s, c) => s + c.score, 0);
-      const maxRaw = feedback.criteria.length * 5;
-      const scoreOutOf20 = Math.round((rawTotal / maxRaw) * 20);
-
-      const submissionId = await saveSubmission(profile.id, {
-        promptId: prompt.id,
-        promptTitle: prompt.title,
-        responseText: text,
-        wordCount,
-        writingType: prompt.type,
-        curriculum: profile.curriculum,
-        scoreTotal: scoreOutOf20,
-        starsEarned: STARS_PER_SUBMISSION,
-        aiFeedback: feedback,
-        targetSkill: prompt.target_skill || null
-      });
-
-      // Check weekly streak bonus
-      const streakBonus = await checkAndAwardStreakBonus(profile.id);
-
-      navigate(`/student/feedback/${submissionId}`, {
-        state: { feedback, scoreOutOf20, starsEarned: STARS_PER_SUBMISSION, wordCount, streakBonus }
-      });
+      const { submissionId, state: fbState } = await markAndSave({ profile, prompt, text });
+      navigate(`/student/feedback/${submissionId}`, { state: fbState });
     } catch (e) {
       setError(e.message || "Something went wrong. Please try again.");
     } finally {

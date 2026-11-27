@@ -129,3 +129,44 @@ export function buildProgressPrompt(submissions) {
     user: `Here are the student's scores across their last ${submissions.length} submissions:\n\n${lines.join("\n")}\n\nWrite an honest progress summary in exactly 3 short paragraphs:\n1. What has genuinely improved (be specific, name the criteria and submissions)\n2. What has stayed the same or gone backwards (be honest)\n3. One single concrete thing to focus on in the next submission\n\nReturn ONLY valid JSON: {"summary": "paragraph one\\n\\nparagraph two\\n\\nparagraph three"}`
   };
 }
+
+// ── AI guide generator (guided prompts) ───────────────────────────────────────
+// Given the student's own task, write a step-by-step guide with a worked example
+// on a SIMILAR BUT DIFFERENT topic, so the student learns the steps without
+// being able to copy sentences.
+
+export function buildGuideGeneratorSystem(writingType, targetSkill, curriculum) {
+  const isN5 = curriculum === "n5_scotland";
+  const curriculumLabel = isN5 ? "National 5 Scotland (SQA)" : "GCSE England (AQA)";
+  const skillLabel = getSkillLabel(targetSkill, curriculum);
+
+  const stepShape = writingType === "discursive"
+    ? `Use these steps, in this order: "Plan", "Introduction", "First point", "Second point", "The other side", "Conclusion".`
+    : `Use 5 or 6 steps that suit this task, in order. The first step must be "Plan" and the last must be the ending (e.g. "Ending" or "Conclusion"). Middle steps could be e.g. "Opening", "Setting the scene", "The main moment", "Looking back" — choose what fits a strong ${writingType} piece for this task.`;
+
+  return `You are an experienced ${curriculumLabel} English teacher. Your student finds it very hard to write long pieces because he does not know the steps. He is an EAL learner. You will teach him the steps by showing a worked example.
+
+You will be given the student's own writing task. Do this:
+1. Invent an EXAMPLE TOPIC that is the same kind of ${writingType} task but on a clearly DIFFERENT subject, so the student cannot copy sentences or ideas from your example into his own answer. Write it as a full task, 1-2 sentences, in the same style as his task.
+2. Break the writing into steps. ${stepShape}
+3. For each step write:
+   - "instruction": what this part of the writing does and what to put in it. 1-2 short, simple sentences. Speak to the student as "you".
+   - "tip": one practical technique tip for this step. Where it fits naturally, link it to the skill "${skillLabel}".
+   - "example": the example writer's text for THIS step, written on the EXAMPLE TOPIC (never on the student's topic). For "Plan", write 4-6 short bullet notes, each starting with "- " on its own line. For every other step, write one complete paragraph of real ${writingType} writing at a strong ${curriculumLabel} standard, in clear English a teenager could write.
+   - "starters": exactly 3 general sentence starters the student could use for this step. They must be general (e.g. "One reason this matters is…"), NOT about either topic. For "Plan" give 3 planning questions instead.
+   - "target_words": about how many words the student should aim for in this step (0 for Plan). The non-plan steps must add up to about 500.
+4. The example paragraphs (not counting the plan) must together form one complete essay of about 450-550 words on the example topic.
+
+Return ONLY valid JSON, no other text:
+{
+  "example_topic": "The example task.",
+  "steps": [
+    { "title": "Plan", "instruction": "…", "tip": "…", "example": "- note\\n- note", "starters": ["…", "…", "…"], "target_words": 0 },
+    { "title": "…", "instruction": "…", "tip": "…", "example": "…", "starters": ["…", "…", "…"], "target_words": 100 }
+  ]
+}`;
+}
+
+export function buildGuideUserMessage(prompt) {
+  return `The student's own task:\nTitle: ${prompt.title}\nTask: ${prompt.prompt_text || prompt.promptText}\n\nWrite the guide now.`;
+}
