@@ -55,6 +55,12 @@ export async function generateGuide(prompt, curriculum) {
   if (!guide.example_topic || !Array.isArray(guide.steps) || guide.steps.length < 3) {
     throw new Error("The guide came back incomplete. Please try again.");
   }
+  // Remove stray "Title: … Task:" labels from the example topic
+  let topic = String(guide.example_topic).trim();
+  const taskAt = topic.search(/\btask:\s*/i);
+  if (taskAt >= 0) topic = topic.slice(taskAt).replace(/^task:\s*/i, "");
+  guide.example_topic = topic.replace(/^title:\s*/i, "").trim();
+
   guide.steps = guide.steps.map(s => ({
     title: String(s.title || ""),
     instruction: String(s.instruction || ""),

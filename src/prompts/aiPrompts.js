@@ -87,6 +87,15 @@ export function buildPromptGeneratorSystem(writingType, targetSkill, curriculum,
 
 You are creating ${writingType} writing prompts designed to practise the skill: "${skillLabel}".
 
+${writingType === "discursive"
+  ? `WHAT A DISCURSIVE PROMPT MUST BE:
+- Every prompt must be an ISSUE that people genuinely disagree about, so the student has to argue a view or discuss both sides.
+- Phrase it as a debatable statement or question, e.g. "Some people think school uniforms should be scrapped. What is your view?" or "Is social media doing more harm than good to friendships? Discuss."
+- NEVER write a personal, descriptive or memory task (e.g. "Write about a meal you remember", "Write about a place that is special to you") — those are creative, not discursive.`
+  : `WHAT A CREATIVE PROMPT MUST BE:
+- Every prompt must invite a personal, reflective, descriptive or narrative piece (a story, a memory, a place, a person, an experience).
+- NEVER write a debate or argument task (e.g. "Should phones be banned in school?") — that is discursive, not creative.`}
+
 RULES for prompt_text:
 - The prompt_text should be 1-3 sentences maximum.
 - It must OPEN UP possibilities for the student, not narrow them down.
@@ -140,22 +149,25 @@ export function buildGuideGeneratorSystem(writingType, targetSkill, curriculum) 
   const curriculumLabel = isN5 ? "National 5 Scotland (SQA)" : "GCSE England (AQA)";
   const skillLabel = getSkillLabel(targetSkill, curriculum);
 
-  const stepShape = writingType === "discursive"
-    ? `Use these steps, in this order: "Plan", "Introduction", "First point", "Second point", "The other side", "Conclusion".`
-    : `Use 5 or 6 steps that suit this task, in order. The first step must be "Plan" and the last must be the ending (e.g. "Ending" or "Conclusion"). Middle steps could be e.g. "Opening", "Setting the scene", "The main moment", "Looking back" — choose what fits a strong ${writingType} piece for this task.`;
-
+  const discursiveSteps = `"Plan", "Introduction", "First point", "Second point", "The other side", "Conclusion"`;
+  const creativeSteps = `5 or 6 steps that suit the task, in order. The first must be "Plan" and the last must be the ending (e.g. "Ending"). Middle steps could be e.g. "Opening", "Setting the scene", "The main moment", "Looking back" — choose what fits`;
   return `You are an experienced ${curriculumLabel} English teacher. Your student finds it very hard to write long pieces because he does not know the steps. He is an EAL learner. You will teach him the steps by showing a worked example.
 
 You will be given the student's own writing task. Do this:
-1. Invent an EXAMPLE TOPIC that is the same kind of ${writingType} task but on a clearly DIFFERENT subject, so the student cannot copy sentences or ideas from your example into his own answer. Write it as a full task, 1-2 sentences, in the same style as his task.
-2. Break the writing into steps. ${stepShape}
-3. For each step write:
+1. FIRST, read the student's task and decide what it really asks for. It is labelled "${writingType}", but go by the wording of the task itself:
+   - If it asks him to argue a view or discuss an issue people disagree about, it is DISCURSIVE.
+   - If it asks him to write about a personal experience, memory, person, place, object or story, it is CREATIVE — even if the label says discursive.
+2. Invent an EXAMPLE TOPIC that is the same kind of task (discursive or creative, as you decided) but on a clearly DIFFERENT subject, so the student cannot copy sentences or ideas from your example into his own answer. Write only the task itself, 1-2 sentences, in the same style as his task. Do NOT add labels such as "Title:" or "Task:".
+3. Break the writing into steps.
+   - For a DISCURSIVE task use these steps, in this order: ${discursiveSteps}.
+   - For a CREATIVE task use ${creativeSteps}.
+4. For each step write:
    - "instruction": what this part of the writing does and what to put in it. 1-2 short, simple sentences. Speak to the student as "you".
    - "tip": one practical technique tip for this step. Where it fits naturally, link it to the skill "${skillLabel}".
-   - "example": the example writer's text for THIS step, written on the EXAMPLE TOPIC (never on the student's topic). For "Plan", write 4-6 short bullet notes, each starting with "- " on its own line. For every other step, write one complete paragraph of real ${writingType} writing at a strong ${curriculumLabel} standard, in clear English a teenager could write.
+   - "example": the example writer's text for THIS step, written on the EXAMPLE TOPIC (never on the student's topic). For "Plan", write 4-6 short bullet notes, each starting with "- " on its own line. For every other step, write one complete paragraph of real writing (of the kind you decided in step 1) at a strong ${curriculumLabel} standard, in clear English a teenager could write.
    - "starters": exactly 3 general sentence starters the student could use for this step. They must be general (e.g. "One reason this matters is…"), NOT about either topic. For "Plan" give 3 planning questions instead.
    - "target_words": about how many words the student should aim for in this step (0 for Plan). The non-plan steps must add up to about 500.
-4. The example paragraphs (not counting the plan) must together form one complete essay of about 450-550 words on the example topic.
+5. The example paragraphs (not counting the plan) must together form one complete piece of about 450-550 words on the example topic.
 
 You MUST save the guide by calling the save_guide tool exactly once. Do not write the guide as normal text.`;
 }
