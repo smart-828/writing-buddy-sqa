@@ -57,7 +57,7 @@ export default function AdminStudentDetail() {
     try {
       const last5 = [...submissions].reverse().slice(-5);
       const { system, user } = buildProgressPrompt(last5);
-      const data = await callClaude({ max_tokens: 800, system, messages: [{ role: "user", content: user }] });
+      const data = await callClaude({ max_tokens: 2000, system, messages: [{ role: "user", content: user }] });
       const text = data.content.map(b => b.text || "").join("").replace(/```json|```/g, "").trim();
       const parsed = JSON.parse(text);
       await saveProgressSummary(studentId, { submissionCount: submissions.length, summaryText: parsed.summary });

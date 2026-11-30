@@ -5,7 +5,8 @@ import { buildGuideGeneratorSystem, buildGuideUserMessage } from "../prompts/aiP
 // so quotation marks in the example writing can never break the format.
 const GUIDE_TOOL = {
   name: "save_guide",
-  description: "Save the step-by-step writing guide.",
+  description: "Save the step-by-step writing guide. Always call this tool once with the complete guide.",
+  strict: true,
   input_schema: {
     type: "object",
     properties: {
@@ -22,11 +23,13 @@ const GUIDE_TOOL = {
             starters: { type: "array", items: { type: "string" } },
             target_words: { type: "integer" }
           },
-          required: ["title", "instruction", "tip", "example", "starters", "target_words"]
+          required: ["title", "instruction", "tip", "example", "starters", "target_words"],
+          additionalProperties: false
         }
       }
     },
-    required: ["example_topic", "steps"]
+    required: ["example_topic", "steps"],
+    additionalProperties: false
   }
 };
 
@@ -39,14 +42,14 @@ export async function generateGuide(prompt, curriculum) {
     curriculum || "n5_scotland"
   );
   const data = await callClaude({
-    max_tokens: 4000,
+    max_tokens: 8000,
     system,
     messages: [{ role: "user", content: buildGuideUserMessage(prompt) }],
     tools: [GUIDE_TOOL],
-    tool_choice: { type: "tool", name: "save_guide" }
+    tool_choice: { type: "auto" }
   });
   const block = (data.content || []).find(b => b.type === "tool_use");
-  if (!block) throw new Error("The guide came back incomplete. Please try again.");
+  if (!block) throw new Error("The AI did not return a guide this time. Please try again.");
   if (data.stop_reason === "max_tokens") throw new Error("The guide was too long and got cut off. Please try again.");
   const guide = block.input || {};
   if (!guide.example_topic || !Array.isArray(guide.steps) || guide.steps.length < 3) {

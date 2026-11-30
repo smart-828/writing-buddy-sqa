@@ -7,7 +7,7 @@
 // here on the server, so the browser cannot ask for anything more expensive.
 
 const MODEL = "claude-sonnet-5-5";
-const MAX_TOKENS_CAP = 4000;
+const MAX_TOKENS_CAP = 8000;
 const MAX_INPUT_CHARS = 60000;
 
 // Public Firebase web key (same one already in src/lib/firebase.js).
@@ -95,7 +95,8 @@ module.exports = async function handler(req, res) {
     const data = await upstream.json();
     if (!upstream.ok) {
       console.error("Anthropic error", upstream.status, data && data.error);
-      res.status(502).json({ error: "AI request failed" });
+      const reason = data && data.error && data.error.message ? `: ${String(data.error.message).slice(0, 300)}` : "";
+      res.status(502).json({ error: `AI request failed (${upstream.status})${reason}` });
       return;
     }
     res.status(200).json({ content: data.content, stop_reason: data.stop_reason });

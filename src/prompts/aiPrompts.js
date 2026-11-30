@@ -157,7 +157,7 @@ You will be given the student's own writing task. Do this:
    - "target_words": about how many words the student should aim for in this step (0 for Plan). The non-plan steps must add up to about 500.
 4. The example paragraphs (not counting the plan) must together form one complete essay of about 450-550 words on the example topic.
 
-Save the guide by calling the save_guide tool.`;
+You MUST save the guide by calling the save_guide tool exactly once. Do not write the guide as normal text.`;
 }
 
 export function buildGuideUserMessage(prompt) {

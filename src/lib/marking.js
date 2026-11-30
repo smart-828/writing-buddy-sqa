@@ -17,7 +17,7 @@ export async function markAndSave({ profile, prompt, text, guided = false, planT
   const userMsg = `Writing prompt: ${prompt.prompt_text}\n\nStudent response:\n${text}`;
 
   const data = await callClaude({
-    max_tokens: 3500,
+    max_tokens: 6000,
     system,
     messages: [{ role: "user", content: userMsg }]
   });
