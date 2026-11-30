@@ -60,13 +60,17 @@ module.exports = async function handler(req, res) {
   }
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
-  const { system, messages, max_tokens } = body;
+  const { system, messages, max_tokens, tools, tool_choice } = body;
 
   if (!Array.isArray(messages) || messages.length === 0) {
     res.status(400).json({ error: "messages required" });
     return;
   }
-  const size = JSON.stringify({ system, messages }).length;
+  if (tools !== undefined && (!Array.isArray(tools) || tools.length > 5)) {
+    res.status(400).json({ error: "Invalid tools" });
+    return;
+  }
+  const size = JSON.stringify({ system, messages, tools }).length;
   if (size > MAX_INPUT_CHARS) {
     res.status(413).json({ error: "Request too large" });
     return;
@@ -82,7 +86,11 @@ module.exports = async function handler(req, res) {
         "x-api-key": apiKey,
         "anthropic-version": "2023-06-01"
       },
-      body: JSON.stringify({ model: MODEL, max_tokens: tokens, system, messages })
+      body: JSON.stringify({
+        model: MODEL, max_tokens: tokens, system, messages,
+        ...(tools ? { tools } : {}),
+        ...(tools && tool_choice ? { tool_choice } : {})
+      })
     });
     const data = await upstream.json();
     if (!upstream.ok) {

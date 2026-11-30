@@ -1,12 +1,34 @@
 import { callClaude } from "./claude";
 import { buildGuideGeneratorSystem, buildGuideUserMessage } from "../prompts/aiPrompts";
 
-function parseJson(data) {
-  const raw = data.content.map(b => b.text || "").join("").replace(/```json|```/g, "").trim();
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  return JSON.parse(start >= 0 ? raw.slice(start, end + 1) : raw);
-}
+// The AI fills in this form (tool) instead of writing raw JSON text,
+// so quotation marks in the example writing can never break the format.
+const GUIDE_TOOL = {
+  name: "save_guide",
+  description: "Save the step-by-step writing guide.",
+  input_schema: {
+    type: "object",
+    properties: {
+      example_topic: { type: "string", description: "The example task, on a different subject from the student's task." },
+      steps: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            title: { type: "string" },
+            instruction: { type: "string" },
+            tip: { type: "string" },
+            example: { type: "string" },
+            starters: { type: "array", items: { type: "string" } },
+            target_words: { type: "integer" }
+          },
+          required: ["title", "instruction", "tip", "example", "starters", "target_words"]
+        }
+      }
+    },
+    required: ["example_topic", "steps"]
+  }
+};
 
 // Ask the AI for a step-by-step guide for one prompt.
 // prompt needs: title, prompt_text (or promptText), type, target_skill (or targetSkill)
@@ -17,11 +39,16 @@ export async function generateGuide(prompt, curriculum) {
     curriculum || "n5_scotland"
   );
   const data = await callClaude({
-    max_tokens: 3500,
+    max_tokens: 4000,
     system,
-    messages: [{ role: "user", content: buildGuideUserMessage(prompt) }]
+    messages: [{ role: "user", content: buildGuideUserMessage(prompt) }],
+    tools: [GUIDE_TOOL],
+    tool_choice: { type: "tool", name: "save_guide" }
   });
-  const guide = parseJson(data);
+  const block = (data.content || []).find(b => b.type === "tool_use");
+  if (!block) throw new Error("The guide came back incomplete. Please try again.");
+  if (data.stop_reason === "max_tokens") throw new Error("The guide was too long and got cut off. Please try again.");
+  const guide = block.input || {};
   if (!guide.example_topic || !Array.isArray(guide.steps) || guide.steps.length < 3) {
     throw new Error("The guide came back incomplete. Please try again.");
   }

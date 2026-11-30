@@ -157,14 +157,7 @@ You will be given the student's own writing task. Do this:
    - "target_words": about how many words the student should aim for in this step (0 for Plan). The non-plan steps must add up to about 500.
 4. The example paragraphs (not counting the plan) must together form one complete essay of about 450-550 words on the example topic.
 
-Return ONLY valid JSON, no other text:
-{
-  "example_topic": "The example task.",
-  "steps": [
-    { "title": "Plan", "instruction": "…", "tip": "…", "example": "- note\\n- note", "starters": ["…", "…", "…"], "target_words": 0 },
-    { "title": "…", "instruction": "…", "tip": "…", "example": "…", "starters": ["…", "…", "…"], "target_words": 100 }
-  ]
-}`;
+Save the guide by calling the save_guide tool.`;
 }
 
 export function buildGuideUserMessage(prompt) {
